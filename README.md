@@ -13,14 +13,15 @@ The two share audio through shared memory (`/us1800`). The protocol was reverse-
 ## Quick install
 
 > This is a copy of [hezninja/us1800-driver](https://github.com/hezninja/us1800-driver) (MIT) with its history kept. The driver
-> code is unchanged; `install.sh`, `uninstall.sh`, `check.sh` and `tools/sim_test.*` are additions. On macOS 27 it builds and
-> passes the simulated test, but has **not yet been tried with a real US-1800** there.
+> code is unchanged; `install.sh`, `uninstall.sh`, `check.sh`, `tools/sim_test.*` and `tools/live_test.*` are additions, and two
+> test tools were corrected for 14 inputs. See [Testing](#testing) for what has been checked on macOS 27.
 
 ```sh
 sh install.sh      # build and install (no sudo; asks for your password)
 sh check.sh        # read-only status of each part
 sh uninstall.sh    # remove everything install.sh installed
-sh tools/sim_test.sh   # test without the hardware
+sh tools/live_test.sh meter   # live input levels (silent)
+sh tools/live_test.sh tone    # quiet tone, left then right
 ```
 
 `install.sh` copies the daemon to `/Library/Application Support/US1800`, so this folder can be moved afterwards.
@@ -40,7 +41,7 @@ Mic gain, pad and +48 V phantom are hardware knobs/switches on the unit, so no s
 
 ## What it runs on
 
-- Apple Silicon Mac, macOS 15 (Darwin 24.6) - the only configuration tested
+- Apple Silicon Mac. Developed on macOS 15 (Darwin 24.6); also runs on macOS 27.2 (see [Testing](#testing))
 - TASCAM US-1800 connected **directly** to a USB port (high-speed). It is a vendor-specific device, not USB Audio Class
 - Xcode command line tools (`clang`) to build. No other dependencies
 
@@ -136,9 +137,50 @@ for debugging: `US1800_DUMP` (write the playback wire data to a file), `US1800_N
 
 ## Testing
 
-`tools/loopback_test.c` needs a patch cable from output 1 to an input (we used input 9 or 14, line mode, +4 for the rear jacks):
+### Quick checks
+
+`sh check.sh` reports, without changing anything, whether the unit is on USB, the daemon is running, the plug-in is installed and
+macOS lists the device, followed by recent log lines.
+
+`tools/live_test.sh` builds and runs a test that uses the unit through Core Audio, as an audio app does:
 
 ```sh
+sh tools/live_test.sh meter 60     # live level of inputs 1-14 for 60 s (default 30); makes no sound
+sh tools/live_test.sh tone         # 440 Hz at -34 dBFS: 2 s on output 1 (left), then 2 s on output 2 (right)
+```
+
+- **Meter:** with nothing plugged in, expect about -80 to -90 dB on every input. Feed a source into input *n* and `in n` should
+  jump. The summary should say 48000 frames per second. If every input reads -144, allow Microphone access for your terminal in
+  System Settings > Privacy & Security.
+- **Tone:** turn the volume down first and set MONITOR MIX to COMPUTER.
+
+Then play music for 10 minutes and make a recording at 48 kHz, listening for clicks or swishy treble. If something glitches, note the
+time: `~/Library/Logs/us1800d.log` gets a line of counters every 10 s. `usb_errors`, `late_xfers` and `plug_resyncs` should stay
+flat (one or two at start-up is normal). `underruns` counts silence frames, so it also climbs whenever no app is playing.
+
+### Without the hardware
+
+`sh tools/sim_test.sh` runs the real plug-in and daemon against a simulated unit whose clock is 100 ppm slow. Expect 0 underruns, one
+resync at start-up and residuals below about -80 dB. Unplug the US-1800 and stop the service first
+(`launchctl bootout gui/$(id -u)/local.us1800d`); start it again afterwards with
+`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.us1800d.plist`.
+
+### Results on macOS 27.2 (December 2026, one unit, firmware 1.49)
+
+| Check | Result |
+|---|---|
+| Install, USB access, Core Audio device | works |
+| Inputs 1-14 through Core Audio, nothing deliberately connected | noise floor about -81 to -87 dB peak |
+| 4-minute silent run | 48000 frames/s, 0 USB errors, no late transfers or resyncs |
+| First 25 s run | one playback resync about 8 s in; cause unknown, not seen again |
+| Tone by ear, input-to-jack mapping, long playback, recording in an app, sleep/wake | not checked yet |
+
+### Loopback
+
+`tools/loopback_test.c` needs a patch cable from output 1 to an input (it listens on input 9; change `RX_SLOT` for another):
+
+```sh
+clang -O2 -o build/loopback_test tools/loopback_test.c -framework CoreAudio -framework CoreFoundation -lm
 build/loopback_test rtl 64 20      # frame-counted round trip with 20 clicks at a 64-frame buffer
 build/loopback_test tone 600       # 1 kHz tone for 10 minutes; flags dropouts and pitch anomalies
 ```

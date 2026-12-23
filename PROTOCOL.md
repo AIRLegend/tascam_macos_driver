@@ -76,7 +76,7 @@ Other decoders exist in the kext for other channel counts (`dmaDecode16To..At32B
 
 ## CoreAudio plug-in (plugin/) - WORKS
 `build/US1800.driver` (ad-hoc signed AudioServerPlugIn, installed by `plugin/install.sh` with sudo) shows up as
-"TASCAM US-1800": 10 in / 4 out, 48 kHz Float32. The sandboxed coreaudiod CAN `shm_open` the daemon's `/us1800` (no Mach
+"TASCAM US-1800": 14 in / 4 out, 48 kHz Float32. The sandboxed coreaudiod CAN `shm_open` the daemon's `/us1800` (no Mach
 service needed). Verified: capture through CoreAudio shows real levels; playback through CoreAudio is clean on the
 correct side (output 1 left only). Test tool: `tools/hal_test.c`. Plug-in timing is the host clock (no USB-clock
 feedback yet); rings resync on drift.

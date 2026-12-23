@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#define IN_CH 10
+#define IN_CH 14
 #define OUT_CH 4
 #define RX_SLOT 8                         /* input 9 */
 #define RATE 48000.0

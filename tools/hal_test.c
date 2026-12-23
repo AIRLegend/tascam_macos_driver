@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#define IN_CH 10
+#define IN_CH 14
 #define OUT_CH 4
 static double g_sq[IN_CH]; static unsigned long g_n, g_calls; static int g_ch = -1; static double g_amp, g_ph;
 static OSStatus io(AudioObjectID d, const AudioTimeStamp *a, const AudioBufferList *in, const AudioTimeStamp *b,
