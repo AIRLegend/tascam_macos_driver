@@ -10,6 +10,22 @@ The two share audio through shared memory (`/us1800`). The protocol was reverse-
 
 > Not affiliated with TASCAM. Use at your own risk. Tested on **one unit** only (firmware 1.49).
 
+## Quick install
+
+> This is a copy of [hezninja/us1800-driver](https://github.com/hezninja/us1800-driver) (MIT) with its history kept. The driver
+> code is unchanged; `install.sh`, `uninstall.sh`, `check.sh` and `tools/sim_test.*` are additions. On macOS 27 it builds and
+> passes the simulated test, but has **not yet been tried with a real US-1800** there.
+
+```sh
+sh install.sh      # build and install (no sudo; asks for your password)
+sh check.sh        # read-only status of each part
+sh uninstall.sh    # remove everything install.sh installed
+sh tools/sim_test.sh   # test without the hardware
+```
+
+`install.sh` copies the daemon to `/Library/Application Support/US1800`, so this folder can be moved afterwards.
+Use it instead of the manual steps under "Build and install".
+
 ## Status
 
 | Works | Not implemented |
