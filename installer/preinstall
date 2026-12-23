@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops a running copy of the service so the installer can replace it.
+U=$(stat -f %Su /dev/console)
+case "$U" in root|loginwindow|_mbsetupuser|"") echo "Log in to the Mac normally before installing."; exit 1;; esac
+launchctl bootout "gui/$(id -u "$U")/local.us1800d" 2>/dev/null
+pkill -x us1800d 2>/dev/null
+sleep 1
+exit 0

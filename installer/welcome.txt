@@ -1,0 +1,5 @@
+This installs an unofficial driver that lets this Mac use a TASCAM US-1800 audio interface.
+
+It is not made or supported by TASCAM.
+
+Sound on this Mac will cut out for a moment near the end. Save any recording in progress and close music apps before you continue.

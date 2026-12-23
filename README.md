@@ -10,22 +10,31 @@ The two share audio through shared memory (`/us1800`). The protocol was reverse-
 
 > Not affiliated with TASCAM. Use at your own risk. Tested on **one unit** only (firmware 1.49).
 
-## Quick install
+## Install
 
-> This is a copy of [hezninja/us1800-driver](https://github.com/hezninja/us1800-driver) (MIT) with its history kept. The driver
-> code is unchanged; `install.sh`, `uninstall.sh`, `check.sh`, `tools/sim_test.*` and `tools/live_test.*` are additions, and two
-> test tools were corrected for 14 inputs. See [Testing](#testing) for what has been checked on macOS 27.
+**No compiler needed:** download `US1800-driver-<version>.pkg` from [Releases](https://github.com/AIRLegend/tascam_macos_driver/releases) and follow [INSTALL.md](INSTALL.md), a step-by-step guide
+that also covers troubleshooting. It runs on Apple Silicon and Intel, macOS 12 or later (see [what has been tested](#what-it-runs-on)).
+
+**From source**, with the Xcode command line tools (`xcode-select --install`):
 
 ```sh
 sh install.sh      # build and install (no sudo; asks for your password)
-sh check.sh        # read-only status of each part
-sh uninstall.sh    # remove everything install.sh installed
-sh tools/live_test.sh meter   # live input levels (silent)
-sh tools/live_test.sh tone    # quiet tone, left then right
 ```
 
-`install.sh` copies the daemon to `/Library/Application Support/US1800`, so this folder can be moved afterwards.
-Use it instead of the manual steps under "Build and install".
+Either way, afterwards:
+
+```sh
+sh check.sh        # read-only status of each part
+sh uninstall.sh    # remove everything
+sh tools/live_test.sh meter   # live input levels (silent; needs the compiler)
+sh tools/live_test.sh tone    # quiet tone, left then right (needs the compiler)
+```
+
+Both put the daemon in `/Library/Application Support/US1800`, so this folder can be moved or deleted.
+
+> This is a copy of [hezninja/us1800-driver](https://github.com/hezninja/us1800-driver) (MIT) with its history kept. The driver's
+> behaviour is unchanged; the installers, scripts, simulated and live tests and guides are additions, and
+> two test tools were corrected for 14 inputs.
 
 ## Status
 
@@ -41,9 +50,14 @@ Mic gain, pad and +48 V phantom are hardware knobs/switches on the unit, so no s
 
 ## What it runs on
 
-- Apple Silicon Mac. Developed on macOS 15 (Darwin 24.6); also runs on macOS 27.2 (see [Testing](#testing))
-- TASCAM US-1800 connected **directly** to a USB port (high-speed). It is a vendor-specific device, not USB Audio Class
-- Xcode command line tools (`clang`) to build. No other dependencies
+| | |
+|---|---|
+| Apple Silicon, macOS 15 | Tested with a US-1800 by the original author |
+| Apple Silicon, macOS 27 | Runs with a US-1800 when built from source; several checks are still open (see [Testing](#testing)) |
+| Intel | Passes the simulated test under Rosetta. Never tried on an Intel Mac or with a US-1800 |
+| macOS 12-14, 26 | The installer allows them, but nobody has tried them |
+
+Connect the US-1800 **directly** to a USB port (high-speed). It is a vendor-specific device, not USB Audio Class.
 
 ## How it works
 
@@ -71,32 +85,40 @@ plugin/               the CoreAudio plug-in (resample.h = drift-correction filte
 launchd/              login item (plist + installer)
 tools/                probes, loopback round-trip/tone tests, resampler test
 PROTOCOL.md           the reverse-engineered USB protocol and the latency/stability findings
+installer/            text and scripts that go into the .pkg
 ```
 
-## Build and install
+## Making a release
+
+```sh
+sh tools/release.sh
+```
+
+This writes `dist/US1800-driver-<version>.pkg` and its SHA-256 checksum, and installs nothing. The version comes from
+`plugin/Info.plist`; raise both version numbers there first. Test the package on a real Mac with the unit, then publish it:
+
+```sh
+gh release create v0.2.0 --target main dist/US1800-driver-0.2.0.pkg dist/US1800-driver-0.2.0.pkg.sha256 --title "0.2.0" --notes "See INSTALL.md"
+```
+
+The package is not signed with an Apple Developer ID or notarised, so macOS blocks it until the user clicks **Open Anyway**.
+Managed (MDM) Macs may refuse it entirely.
+
+## Working on the driver
+
+`sh install.sh` rebuilds and reinstalls everything. To do the parts separately:
 
 ```sh
 mkdir -p build
 clang -O2 -Wall -o build/us1800d src/us1800d.c -framework IOKit -framework CoreFoundation -lpthread
 clang -O2 -o build/us1800_client src/us1800_client.c -lm
-sh plugin/build.sh                          # ad-hoc signed build/US1800.driver
-
-sudo plugin/install.sh                      # copies the plug-in to /Library/Audio/Plug-Ins/HAL, restarts coreaudiod
-launchd/install.sh                          # installs the login item and starts the daemon
+clang -O2 -o build/loopback_test tools/loopback_test.c -framework CoreAudio -framework CoreFoundation -lm
+sh plugin/build.sh             # ad-hoc signed build/US1800.driver
+sudo sh plugin/install.sh      # installs only the plug-in, restarts coreaudiod
+sh launchd/install.sh          # runs the daemon from this checkout instead of the installed copy
 ```
 
-The login item runs `build/us1800d` from where you cloned the repo, so keep the checkout in place. `launchd/install.sh`
-fills the repo and home paths into the plist for whoever runs it.
-
-Plug-ins and login items need admin rights, and the plug-in is ad-hoc signed, so a managed (MDM) Mac may refuse them.
 After an unplug the daemon exits and launchd restarts it; it waits for the unit and the plug-in stays attached.
-
-Uninstall:
-
-```sh
-launchctl bootout gui/$(id -u)/local.us1800d && rm ~/Library/LaunchAgents/local.us1800d.plist
-sudo rm -rf /Library/Audio/Plug-Ins/HAL/US1800.driver && sudo killall coreaudiod
-```
 
 ## Settings
 
@@ -129,7 +151,7 @@ for debugging: `US1800_DUMP` (write the playback wire data to a file), `US1800_N
 2. Restart the Mac and log in. Wait about 10 seconds.
 3. `launchctl list | grep us1800` shows `local.us1800d` with a PID and exit status `0`.
 4. `build/us1800_client stat` prints `running=1 ... usb_errors=0`.
-5. System Settings > Sound lists **US1800**. Select it for input and output and play something. Both monitor channels
+5. System Settings > Sound lists **TASCAM US-1800**. Select it for input and output and play something. Both monitor channels
    should work; outputs 1 and 2 are the left and right monitors.
 6. Unplug the unit and plug it back in. The daemon exits, restarts, waits for the unit, and audio returns after a few seconds with no
    `coreaudiod` restart. Verified with Spotify; wake from sleep is untested.
@@ -214,8 +236,8 @@ Plug-in events go to os_log subsystem `local.us1800`:
 - **MIDI** (probably the bulk OUT endpoint `0x04`).
 - **Other sample rates** (44.1 / 88.2 / 96 kHz): the protocol side is known, the rate matching and plug-in are fixed at 48 kHz.
 - **Measure converter latency inside the unit** with the loopback and put it in the reported latency.
-- **Presets as a setting** (low / safe) without rebuilding, and a proper installer package.
-- A **notarised, Developer-ID-signed** plug-in so it does not rely on ad-hoc signing.
+- **Presets as a setting** (low / safe) without rebuilding.
+- **Developer ID signing and notarisation** (needs a paid Apple Developer account), so the installer opens without a warning.
 - Test on other units and firmware versions.
 
 ## Credits and legal

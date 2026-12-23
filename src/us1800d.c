@@ -6,7 +6,7 @@
  * us1800_shm.h.
  *
  * Build: clang -O2 -o build/us1800d src/us1800d.c -framework IOKit -framework CoreFoundation -lpthread
- * Run:   ./build/us1800d [--out-channels N] [--rate 48000] [--queue-ms 6] [--prefill 120] [--cushion 160]
+ * Run:   ./build/us1800d [--out-channels N] [--rate 48000] [--queue-ms 9] [--prefill 200] [--cushion 240]
  */
 #include <IOKit/IOKitLib.h>
 #include <IOKit/usb/IOUSBLib.h>

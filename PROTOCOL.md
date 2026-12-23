@@ -78,14 +78,13 @@ Other decoders exist in the kext for other channel counts (`dmaDecode16To..At32B
 `build/US1800.driver` (ad-hoc signed AudioServerPlugIn, installed by `plugin/install.sh` with sudo) shows up as
 "TASCAM US-1800": 14 in / 4 out, 48 kHz Float32. The sandboxed coreaudiod CAN `shm_open` the daemon's `/us1800` (no Mach
 service needed). Verified: capture through CoreAudio shows real levels; playback through CoreAudio is clean on the
-correct side (output 1 left only). Test tool: `tools/hal_test.c`. Plug-in timing is the host clock (no USB-clock
-feedback yet); rings resync on drift.
+correct side (output 1 left only). Test tool: `tools/hal_test.c`. Plug-in timing is the host clock; a resampler absorbs the drift (see "Findings from the latency/stability work").
 Open: `usb_errors` ticks up ~1 per 10 s at startup even when idle (cause unknown, audio unaffected).
 
 ## Stall findings
 Without realtime scheduling the daemon saw 5-73 ms gaps in both USB streams at once (even idle), causing plug-in ring resyncs
 (audible 64 ms holes). With `THREAD_TIME_CONSTRAINT_POLICY` on the main and capture threads: max gap 9 ms, 0 resyncs, 0 USB errors.
-Current latency is high (~100 ms round trip: 48 ms wire queue + 64 ms ring prefill/cushion); tune down later.
+Latency was ~100 ms round trip at that point; it has since been tuned down (see below).
 
 ## Capture must use queued (async) bulk reads - IMPORTANT
 One synchronous `ReadPipeTO` at a time loses ~1% of the audio (47.5 kHz instead of 48 kHz): the pipe idles between requests
@@ -97,7 +96,7 @@ Do not call `ClearPipeStallBothEnds` on `0xe00002eb` (aborted): it is fallout fr
 Each packet holds the unit's last three per-ms sample counts, newest in byte 0 (window slides: `2f 30 30`, `30 2f 30`, `30 30 2f`).
 Values are 47/48/49 around 48 (0x30). First packets are `06 00 00`, `30 06 00`, `30 30 06` while the window fills.
 Packets arrive with status 0xe00002e7 (overrun) from `ReadIsochPipeAsync` with frReqCount 64 but still carry 3 valid bytes.
-Mean over 93 s: ~47.995 samples/ms (about -100 ppm vs the Mac's USB frame clock). Currently unused: the OUT stream always sends exactly 48/ms.
+Mean over 93 s: ~47.995 samples/ms (about -100 ppm vs the Mac's USB frame clock). The OUT stream now follows this rate (see below).
 Enabled for study with `us1800d --fb-log`.
 
 ## Findings from the latency/stability work (2026-10)
@@ -127,7 +126,7 @@ bad (-28 dB at 5 kHz, -7 dB at 18 kHz, swishy treble once the correction started
 nudging the ratio at most +-0.1% (5 s time constant).
 
 **Round-trip latency** (output 1 -> input 9 loopback, `tools/loopback_test.c rtl 64`, frames counted from IO cycles, includes the
-app's 64-frame buffer): defaults (queue 6 ms, prefill 120, cushion 160) = 15.6 ms; queue 5 / 100 / 120 = 12.7 ms (not robust);
+app's 64-frame buffer): current defaults (queue 9 ms, prefill 200, cushion 240) = 21.6 ms; queue 6 / 120 / 160 = 15.6 ms; queue 5 / 100 / 120 = 12.7 ms (not robust);
 queue 8 / 120 / 360 = 20.4 ms; queue 10 / 240 / 480 = 25.1 ms. 512-frame app buffer adds ~9.7 ms. Each 48 frames of cushion or
 prefill is 1 ms.
 

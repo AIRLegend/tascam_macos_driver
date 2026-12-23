@@ -1,0 +1,11 @@
+The driver is installed.
+
+1. Connect the US-1800 directly to the Mac (not through a hub) and turn it on.
+2. If the Mac asks whether to allow the accessory to connect, click Allow.
+3. Open System Settings > Sound and choose "TASCAM US-1800" for Output and Input.
+4. On the front of the US-1800, turn MONITOR MIX to COMPUTER to hear the Mac.
+
+The driver starts by itself each time you log in.
+
+To remove it, open Terminal and paste:
+sh "/Library/Application Support/US1800/uninstall.sh"

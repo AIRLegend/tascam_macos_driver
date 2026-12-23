@@ -15,8 +15,8 @@
 #define US1800_MAX_OUT      8           /* playback ring columns */
 #define US1800_RING_FRAMES  16384       /* power of two, ~341 ms at 48 kHz */
 
-/* Latency the plug-in reports to CoreAudio, in frames: our own buffering at the daemon defaults (queue 6 ms + prefill 120;
- * cushion 160). Converter and USB-packet delay inside the unit is not included because it has not been measured yet. */
+/* Latency the plug-in reports to CoreAudio, in frames: our own buffering at the daemon defaults (queue 9 ms + prefill 200;
+ * cushion 240). Converter and USB-packet delay inside the unit is not included because it has not been measured yet. */
 #define US1800_OUT_LATENCY  640
 #define US1800_IN_LATENCY   256
 

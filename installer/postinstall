@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs as root after the files are copied: starts the service for the logged-in user and reloads Core Audio.
+set -e
+U=$(stat -f %Su /dev/console)
+ID=$(id -u "$U")
+H=$(dscl . -read "/Users/$U" NFSHomeDirectory | sed 's/^NFSHomeDirectory: *//')
+[ -d "$H" ] || { echo "No home folder for $U"; exit 1; }
+APP="/Library/Application Support/US1800"
+DRIVER=/Library/Audio/Plug-Ins/HAL/US1800.driver
+PLIST="$H/Library/LaunchAgents/local.us1800d.plist"
+
+xattr -dr com.apple.quarantine "$APP" "$DRIVER" 2>/dev/null || true
+# Write into the home folder as the user, not as root.
+sudo -u "$U" mkdir -p "$H/Library/LaunchAgents" "$H/Library/Logs"
+sed -e "s|__REPO__/build/us1800d|$APP/us1800d|g" -e "s|__HOME__|$H|g" "$APP/local.us1800d.plist" |
+    sudo -u "$U" tee "$PLIST" >/dev/null
+plutil -lint -s "$PLIST"
+launchctl bootstrap "gui/$ID" "$PLIST"
+killall coreaudiod || true
+exit 0
